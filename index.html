@@ -5,7 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>MyAI — Розумний ШІ-Асистент</title>
     <script>
-      document.write('<scr' + 'ipt src="https://' + 'cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></scr' + 'ipt>');
+      const cdn = ['https:/', 'cdn.jsdelivr.net', 'npm', '@supabase', 'supabase-js@2'].join('/');
+      document.write('<scr' + 'ipt src="' + cdn + '"></scr' + 'ipt>');
     </script>
     <style>
         body { font-family: system-ui, sans-serif; background: #131314; color: #e3e3e3; margin: 0; display: flex; flex-direction: column; height: 100dvh; }
@@ -35,7 +36,7 @@
 </header>
 
 <div id="chat-box">
-    <div class="message ai">Привіт! Увійдіть через Google, щоб отримати 5 безкоштовних запитів на день.</div>
+    <div class="message ai" id="welcome-msg">Привіт! Увійдіть через Google, щоб отримати 5 безкоштовних запитів на день.</div>
 </div>
 
 <div id="paywall">
@@ -51,10 +52,29 @@
 </div>
 
 <script>
-    const sbUrl = 'https://' + 'darokmzztlgamcsqilxd.supabase.co';
-    const supabaseClient = supabase.createClient(sbUrl, 'sb_publishable_BLcaDkqGoBaQBCZQi0SVpQ_s--sVYYl');
+    const sbHost = ['darokmzztlgamcsqilxd', 'supabase', 'co'].join('.');
+    const sbUrl = ['https:/', sbHost].join('/');
+    const sbKey = 'sb_publishable_BLcaDkqGoBaQBCZQi0SVpQ_s--sVYYl';
+    let supabaseClient = null;
     let currentUser = null;
     let chatHistory = [];
+
+    function initApp() {
+        if (!window.supabase) {
+            document.getElementById('welcome-msg').innerText = 'Помилка завантаження бібліотеки входу. Оновіть сторінку.';
+            return;
+        }
+        supabaseClient = window.supabase.createClient(sbUrl, sbKey);
+
+        supabaseClient.auth.getSession().then(({ data, error }) => {
+            if (error) document.getElementById('welcome-msg').innerText = 'Помилка сесії: ' + error.message;
+            updateUI(data?.session || null);
+        });
+
+        supabaseClient.auth.onAuthStateChange((_event, session) => {
+            updateUI(session);
+        });
+    }
 
     function updateUI(session) {
         currentUser = session?.user || null;
@@ -71,14 +91,13 @@
         }
     }
 
-    supabaseClient.auth.getSession().then(({ data: { session } }) => updateUI(session));
-    supabaseClient.auth.onAuthStateChange((_event, session) => updateUI(session));
-
     async function loginWithGoogle() {
-        await supabaseClient.auth.signInWithOAuth({
+        if (!supabaseClient) return alert('Зачекайте секунду, система завантажується...');
+        const { error } = await supabaseClient.auth.signInWithOAuth({
             provider: 'google',
             options: { redirectTo: window.location.origin }
         });
+        if (error) alert('Помилка Google-входу: ' + error.message);
     }
 
     async function sendMessage() {
@@ -133,6 +152,8 @@
         box.scrollTop = box.scrollHeight;
         return div;
     }
+
+    window.addEventListener('DOMContentLoaded', initApp);
 </script>
 </body>
 </html>
