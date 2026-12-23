@@ -59,17 +59,34 @@
     let currentUser = null;
     let chatHistory = [];
 
-    function initApp() {
+    async function initApp() {
         if (!window.supabase) {
-            document.getElementById('welcome-msg').innerText = 'Помилка завантаження бібліотеки входу. Оновіть сторінку.';
+            document.getElementById('welcome-msg').innerText = 'Помилка завантаження бібліотеки. Оновіть сторінку.';
             return;
         }
         supabaseClient = window.supabase.createClient(sbUrl, sbKey);
 
-        supabaseClient.auth.getSession().then(({ data, error }) => {
-            if (error) document.getElementById('welcome-msg').innerText = 'Помилка сесії: ' + error.message;
-            updateUI(data?.session || null);
-        });
+        const params = new URLSearchParams(window.location.search);
+        const code = params.get('code');
+        const errDesc = params.get('error_description');
+
+        if (errDesc) {
+            document.getElementById('welcome-msg').innerText = 'Помилка входу: ' + errDesc;
+        }
+
+        if (code) {
+            const { data, error } = await supabaseClient.auth.exchangeCodeForSession(code);
+            if (error) {
+                document.getElementById('welcome-msg').innerText = 'Помилка обміну коду: ' + error.message;
+            } else if (data?.session) {
+                updateUI(data.session);
+                window.history.replaceState({}, document.title, window.location.pathname);
+                return;
+            }
+        }
+
+        const { data } = await supabaseClient.auth.getSession();
+        updateUI(data?.session || null);
 
         supabaseClient.auth.onAuthStateChange((_event, session) => {
             updateUI(session);
